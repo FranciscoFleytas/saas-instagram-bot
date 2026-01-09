@@ -372,6 +372,10 @@ class FastInteractionBot:
         """
         Devuelve (following, outgoing_request) en forma segura.
         """
+        if not hasattr(self.client, "user_friendship"):
+            self.log(" user_friendship no disponible en este cliente; omitiendo validacion.", "warn")
+            return False, False
+
         if DEBUG_BOT:
             self.log(f"[DEBUG] user_friendship(user_id={user_id})", "info")
 
