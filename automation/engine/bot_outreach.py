@@ -1,6 +1,5 @@
 import time
 import random
-import google.generativeai as genai
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
@@ -10,6 +9,7 @@ from django.conf import settings
 # Importamos la Clase Madre y el Modelo
 from .engine_base import BotEngine
 from automation.models import Lead, IGAccount
+from automation.ai_providers.ai_provider import generate_text
 
 class OutreachBot(BotEngine):
     """
@@ -20,8 +20,7 @@ class OutreachBot(BotEngine):
     def __init__(self, account_data, proxy_data=None):
         # 1. Configuración de Gemini (Idealmente mover API KEY a settings.py)
         # Nota: Usamos la KEY que estaba en tu script funcional
-        genai.configure(api_key=settings.GEMINI_API_KEY) 
-        self.model = genai.GenerativeModel('gemini-2.5-flash')
+        self.gemini_api_key = settings.GEMINI_API_KEY
         
         # 2. Inicializar Motor Base (Selenium + Proxy)
         # Nota: BotEngine ya maneja el login y cookies internamente
@@ -85,9 +84,10 @@ class OutreachBot(BotEngine):
         - "{real_name} you have extremely intentional content, though visibility seems modest compared to your execution | would you be open to hearing how we align visibility with quality?"
         """
         try:
-            response = self.model.generate_content(prompt)
-            # Limpieza de posibles caracteres extraños
-            return response.text.strip().replace('"', '')
+            if not self.gemini_api_key:
+                raise RuntimeError("GEMINI_API_KEY missing")
+            response = generate_text(prompt, api_key=self.gemini_api_key, model_name="gemini-2.5-flash")
+            return response.strip().replace('"', '')
         except Exception as e:
             print(f"Error en Gemini: {e}")
             # Fallback seguro si falla la IA

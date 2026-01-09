@@ -1,7 +1,6 @@
 import time
 import random
 import re
-import google.generativeai as genai
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
@@ -12,6 +11,7 @@ from django.conf import settings
 
 # Importamos la Clase Madre
 from .engine_base import BotEngine
+from automation.ai_providers.ai_provider import generate_text
 
 class CommentBot(BotEngine):
     """
@@ -20,10 +20,7 @@ class CommentBot(BotEngine):
     
     def __init__(self, account_data, proxy_data=None):
         super().__init__(account_data, proxy_data)
-        
-        # API Key de Gemini
-        genai.configure(api_key=settings.GEMINI_API_KEY) 
-        self.model = genai.GenerativeModel('gemini-2.5-flash')
+        self.gemini_api_key = settings.GEMINI_API_KEY
 
     # ==============================================================================
     # 1. LÓGICA DE LECTURA (Portada de script-comentarios.py)
@@ -107,9 +104,10 @@ class CommentBot(BotEngine):
         """
 
         try:
-            response = self.model.generate_content(final_prompt)
-            text = response.text.strip().replace('"', '').replace("Comment:", "")
-            return text
+            if not self.gemini_api_key:
+                return "Great post."
+            text = generate_text(final_prompt, api_key=self.gemini_api_key, model_name="gemini-2.5-flash")
+            return text.strip().replace('"', '').replace("Comment:", "")
         except:
             return "Great post."
 

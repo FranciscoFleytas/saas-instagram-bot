@@ -1,12 +1,12 @@
 from celery import shared_task
 import logging
 import random
-import google.generativeai as genai
 import time
 from django.conf import settings
 
 # Importamos los Modelos
 from automation.models import IGAccount, Agency
+from automation.ai_providers.ai_provider import generate_text
 
 # Configuración
 logger = logging.getLogger(__name__)
@@ -16,9 +16,8 @@ def generate_api_comment(user_prompt, user_persona):
     Genera un comentario usando Gemini para el Modo API.
     """
     try:
-        genai.configure(api_key=settings.GEMINI_API_KEY)
-        model = genai.GenerativeModel('gemini-2.5-flash')
-
+        if not settings.GEMINI_API_KEY:
+            raise RuntimeError("GEMINI_API_KEY no configurada")
         persona_str = f"IDENTITY: {user_persona}" if user_persona else "IDENTITY: Expert Social Media User."
         instruction = f"INSTRUCTION: {user_prompt}" if user_prompt else "INSTRUCTION: Write a positive, short engagement comment."
 
@@ -30,8 +29,8 @@ def generate_api_comment(user_prompt, user_persona):
         CONSTRAINTS: Natural language, NO hashtags, match language.
         """
         
-        response = model.generate_content(prompt)
-        return response.text.strip().replace('"', '')
+        response = generate_text(prompt, api_key=settings.GEMINI_API_KEY, model_name="gemini-2.5-flash")
+        return response.strip().replace('"', '')
     except Exception as e:
         logger.error(f"[AI ERROR] Falló generación: {e}")
         return "Great post! "

@@ -5,10 +5,8 @@ from typing import Optional
 
 from django.conf import settings
 
-# Gemini (por ahora mantenemos tu lib actual, aunque te muestre warning)
-import google.generativeai as genai
-
 from automation.ai_providers.ollama_client import ollama_chat
+from automation.ai_providers.ai_provider import generate_text
 
 logger = logging.getLogger(__name__)
 
@@ -26,17 +24,16 @@ def _normalize_provider(value: Optional[str]) -> str:
     return chosen if chosen in AI_PROVIDERS else AI_PROVIDER_GEMINI
 
 
-def _get_gemini_model() -> Optional[genai.GenerativeModel]:
+def _generate_gemini_text(prompt: str) -> Optional[str]:
     api_key = _env("GEMINI_API_KEY")
     if not api_key:
         logger.warning("GEMINI_API_KEY no configurada; fallback a comentario por defecto.")
         return None
 
     try:
-        genai.configure(api_key=api_key)
-        return genai.GenerativeModel("gemini-2.5-flash")
+        return generate_text(prompt, api_key=api_key, model_name="gemini-2.5-flash")
     except Exception as exc:
-        logger.error("No se pudo inicializar Gemini: %s", exc)
+        logger.error("No se pudo generar comentario con Gemini: %s", exc)
         return None
 
 
@@ -102,13 +99,10 @@ def generate_ai_comment(
             logger.error("Fallo generando comentario con Ollama remoto: %s", exc)
             return "Buen post."
 
-    model = _get_gemini_model()
-    if not model:
+    text = _generate_gemini_text(prompt)
+    if not text:
         return "Buen post."
-
     try:
-        response = model.generate_content(prompt)
-        text = (response.text or "").strip()
         # limpieza mínima
         return text.replace('"', "").replace("Comment:", "").strip() or "Buen post."
     except Exception as exc:
