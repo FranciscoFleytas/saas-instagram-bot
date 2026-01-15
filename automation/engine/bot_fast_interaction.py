@@ -171,7 +171,7 @@ class FastInteractionBot:
     # Auth (cookie-only)
     # ---------------------------
     def login(self) -> bool:
-        self.log(f"️ Verificando identidad de {self.account.username}...", "info")
+        self.log(f"ï¸ Verificando identidad de {self.account.username}...", "info")
 
         if not getattr(self.account, "session_id", None):
             self.log(" [ABORT] Cuenta sin SessionID. Omitiendo.", "error")
@@ -199,6 +199,7 @@ class FastInteractionBot:
         comment_text: Optional[str] = None,
         do_follow: bool = False,
         do_unfollow: bool = False,
+        do_save: bool = False,
         check_friendship: bool = True,
     ) -> bool:
         """
@@ -208,13 +209,13 @@ class FastInteractionBot:
             self.log(
                 f"[DEBUG] run() account=@{getattr(self.account, 'username', '?')} "
                 f"target='{target}' do_like={do_like} do_comment={do_comment} "
-                f"do_follow={do_follow} do_unfollow={do_unfollow} "
+                f"do_follow={do_follow} do_unfollow={do_unfollow} do_save={do_save} "
                 f"check_friendship={check_friendship} comment_text_len={len((comment_text or ''))}",
                 "info",
             )
 
         # Validación combos
-        post_mode = bool(do_like or do_comment)
+        post_mode = bool(do_like or do_comment or do_save)
         profile_mode = bool(do_follow or do_unfollow)
 
         if post_mode and profile_mode:
@@ -231,7 +232,12 @@ class FastInteractionBot:
                 return False
             if DEBUG_BOT:
                 self.log("[DEBUG] Entrando a POST MODE (execute_post)", "info")
-            return self.execute_post(target, do_like=do_like, do_comment=do_comment, comment_text=comment_text)
+            return self.execute_post(
+                target, 
+                do_like=do_like, 
+                do_comment=do_comment, 
+                comment_text=comment_text, 
+                do_save=do_save)
 
         if profile_mode:
             if DEBUG_BOT:
@@ -272,17 +278,17 @@ class FastInteractionBot:
                 self.log(f"[DEBUG] media_pk={media_pk} media_id={media_id}", "info")
             return media_id
         except Exception as e:
-            self.log(f"️ No se pudo resolver el post: {e}", "error")
+            self.log(f"ï¸ No se pudo resolver el post: {e}", "error")
             return None
 
-    def execute_post(self, post_url: str, do_like: bool = True, do_comment: bool = False, comment_text: Optional[str] = None) -> bool:
+    def execute_post(self, post_url: str, do_like: bool = True, do_comment: bool = False, comment_text: Optional[str] = None, do_save: bool = False ) -> bool:
         """
         Ejecuta acciones sobre un post.
         """
         try:
             if DEBUG_BOT:
                 self.log(
-                    f"[DEBUG] execute_post() url='{post_url}' do_like={do_like} do_comment={do_comment} "
+                    f"[DEBUG] execute_post() url='{post_url}' do_like={do_like} do_comment={do_comment} do_save={do_save} "
                     f"comment_text_len={len((comment_text or ''))}",
                     "info",
                 )
@@ -301,10 +307,21 @@ class FastInteractionBot:
                     if DEBUG_BOT:
                         self.log(f"[DEBUG] media_like(media_id={media_id})", "info")
                     self.client.media_like(media_id)
-                    self.log(f"️ Like enviado por {self.account.username}", "success")
+                    self.log(f"ï¸ Like enviado por {self.account.username}", "success")
                     _sleep(1.0, 3.0)
                 except Exception as e:
-                    self.log(f"️ Falló Like: {e}", "warn")
+                    self.log(f"ï¸ Falló Like: {e}", "warn")
+            
+            # SAVE (antes de comentar para orden natural)
+            if do_save:
+                try:
+                    if DEBUG_BOT:
+                        self.log(f"[DEBUG] media_save(media_id={media_id})", "info")
+                    self.client.media_save(media_id)
+                    self.log(f"📌 Post guardado por {self.account.username}", "success")
+                    _sleep(1.0, 3.0)
+                except Exception as e:
+                    self.log(f"⚠️ Falló Save: {e}", "warn")
 
             # COMMENT
             if do_comment and comment_text:
@@ -314,7 +331,7 @@ class FastInteractionBot:
                     self.client.media_comment(media_id, comment_text)
                     self.log(f" Comentario enviado: '{comment_text}'", "success")
                 except Exception as e:
-                    self.log(f"️ Falló Comentario: {e}", "error")
+                    self.log(f"ï¸ Falló Comentario: {e}", "error")
                     return False
 
             if DEBUG_BOT:
@@ -350,7 +367,7 @@ class FastInteractionBot:
                 self.log(f"[DEBUG] usernameinfo OK @{username} -> user_id={user_id}", "info")
             return user_id
         except Exception as e1:
-            self.log(f"️ No pude resolver user_id por usernameinfo: {e1}", "warn")
+            self.log(f"ï¸ No pude resolver user_id por usernameinfo: {e1}", "warn")
 
         # Intento 2: búsqueda
         if DEBUG_BOT:
@@ -364,7 +381,7 @@ class FastInteractionBot:
                         self.log(f"[DEBUG] search_users match @{username} -> user_id={user_id}", "info")
                     return user_id
         except Exception as e2:
-            self.log(f"️ No pude resolver user_id por search_users: {e2}", "warn")
+            self.log(f"ï¸ No pude resolver user_id por search_users: {e2}", "warn")
 
         raise RuntimeError(f"No se pudo resolver user_id para @{username}")
 
@@ -414,7 +431,7 @@ class FastInteractionBot:
                         self.log(f" Ya estaba siguiendo / solicitado: @{username}", "success")
                         return True
                 except Exception as e:
-                    self.log(f"️ No pude validar friendship: {e}", "warn")
+                    self.log(f"ï¸ No pude validar friendship: {e}", "warn")
 
             try:
                 if DEBUG_BOT:
@@ -424,7 +441,7 @@ class FastInteractionBot:
                 _sleep(1.0, 3.0)
                 return True
             except Exception as e:
-                self.log(f"️ Falló Follow a @{username}: {e}", "error")
+                self.log(f"ï¸ Falló Follow a @{username}: {e}", "error")
                 return False
 
         except Exception as e:
@@ -452,7 +469,7 @@ class FastInteractionBot:
                         self.log(f" Ya no seguía a @{username}", "success")
                         return True
                 except Exception as e:
-                    self.log(f"️ No pude validar friendship: {e}", "warn")
+                    self.log(f"ï¸ No pude validar friendship: {e}", "warn")
 
             try:
                 if DEBUG_BOT:
@@ -462,9 +479,40 @@ class FastInteractionBot:
                 _sleep(1.0, 3.0)
                 return True
             except Exception as e:
-                self.log(f"️ Falló Unfollow a @{username}: {e}", "error")
+                self.log(f"ï¸ Falló Unfollow a @{username}: {e}", "error")
                 return False
 
         except Exception as e:
             self.log(f" Error crítico en unfollow_user(@{target_username}): {e}", "error")
+            return False
+
+    def save_media(self, url: str) -> bool:
+        """
+        Guarda (Bookmark) la publicación en la colección del usuario.
+        """
+        try:
+            if DEBUG_BOT:
+                self.log(f"[DEBUG] save_media() url='{url}'", "info")
+            
+            # 1. Resolver media_id (consistente con execute_post)
+            media_id = self._resolve_media_id(url)
+            if not media_id:
+                if DEBUG_BOT:
+                    self.log("[DEBUG] save_media() abort: media_id=None", "warn")
+                return False
+            
+            _sleep(1.0, 2.0)
+            
+            # 2. Guardar post
+            if DEBUG_BOT:
+                self.log(f"[DEBUG] media_save(media_id={media_id})", "info")
+            
+            self.client.media_save(media_id)
+            self.log(f"Post guardado exitosamente por {self.account.username}", "success")
+            
+            _sleep(1.0, 3.0)
+            return True
+            
+        except Exception as e:
+            self.log(f"Error al guardar post: {e}", "error")
             return False

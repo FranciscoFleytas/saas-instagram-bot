@@ -56,6 +56,8 @@ class InteractionCampaignForm(forms.ModelForm):
     do_like = forms.BooleanField(required=False, label="Like")
     do_comment = forms.BooleanField(required=False, label="Comment")
     do_follow = forms.BooleanField(required=False, label="Follow")
+    do_save = forms.BooleanField(required=False, label="Save (Bookmark)")
+
 
     class Meta:
         model = InteractionCampaign
@@ -66,6 +68,8 @@ class InteractionCampaignForm(forms.ModelForm):
 
         # Inicializa checks desde instance.action (modo edición)
         current_action = (getattr(self.instance, "action", "") or "").upper()
+        if current_action == "SAVE":
+            self.fields["do_save"].initial = True
         if current_action == "FOLLOW":
             self.fields["do_follow"].initial = True
         elif current_action == "LIKE":
@@ -120,17 +124,23 @@ class InteractionCampaignForm(forms.ModelForm):
         do_like = bool(cleaned.get("do_like"))
         do_comment = bool(cleaned.get("do_comment"))
         do_follow = bool(cleaned.get("do_follow"))
+        do_save = bool(cleaned.get("do_save"))
 
         # 1) Validación de checks
-        if not (do_like or do_comment or do_follow):
+        if not (do_like or do_comment or do_follow or do_save):
             raise forms.ValidationError("Debes seleccionar al menos una acción: Like, Comment o Follow.")
 
         if do_follow and (do_like or do_comment):
             raise forms.ValidationError("Follow no se puede combinar con Like/Comment. Selecciona solo Follow o solo Like/Comment.")
+        
+        if do_save and (do_like or do_comment or do_follow):
+            raise forms.ValidationError("Save no se puede combinar con Like/Comment/Follow. Selecciona solo Save.")
 
         # 2) Derivar action final
         if do_follow:
             cleaned["action"] = "FOLLOW"
+        elif do_save:
+            cleaned["action"] = "SAVE"
         elif do_like and do_comment:
             cleaned["action"] = "LIKE_COMMENT"
         elif do_like:
@@ -147,7 +157,7 @@ class InteractionCampaignForm(forms.ModelForm):
         cleaned["ai_provider"] = provider if provider in {"GEMINI", "OLLAMA"} else "GEMINI"
 
         # Si no hay COMMENT (FOLLOW o LIKE), limpiar todo lo de comments/AI
-        if action in {"FOLLOW", "LIKE"}:
+        if action in {"FOLLOW", "LIKE", "SAVE"}:
             cleaned["comment_mode"] = "MANUAL"
             cleaned["manual_comments"] = ""
             cleaned["ai_persona"] = ""
@@ -198,7 +208,7 @@ class InteractionCampaignAdmin(admin.ModelAdmin):
 
     fieldsets = (
         (None, {"fields": ("agency", "name", "status")}),
-        ("Acciones (selecciona 1 modo)", {"fields": ("do_like", "do_comment", "do_follow")}),
+        ("Acciones (selecciona 1 modo)", {"fields": ("do_like", "do_comment", "do_follow", "do_save")}),
         (
             "Interacción Automática",
             {

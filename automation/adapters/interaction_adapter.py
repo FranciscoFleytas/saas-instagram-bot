@@ -30,7 +30,7 @@ def normalize_ig_url(url: str) -> str:
     """
     Normaliza URLs de Instagram a formato https://www.instagram.com/p/{CODE}/
     limpiando parámetros y exceso de path.
-    OJO: esto es SOLO para POSTS (LIKE/COMMENT/LIKE_COMMENT), NO para perfiles.
+    OJO: esto es SOLO para POSTS (LIKE/COMMENT/LIKE_COMMENT/SAVE), NO para perfiles.
     """
     raw = (url or "").strip()
     if not raw:
@@ -202,7 +202,7 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
         ok = False
 
         # --- Ejecutar acción ---
-        if action in {"LIKE", "COMMENT", "LIKE_COMMENT"}:
+        if action in {"LIKE", "COMMENT", "LIKE_COMMENT", "SAVE"}:
             # Normalizamos SOLO para posts
             post_url = normalize_ig_url(raw_input)
             subject_for_logs = post_url or raw_input
@@ -213,7 +213,10 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
                 task.save(update_fields=["post_url"])
 
             if action == "LIKE":
-                ok = bot.execute(post_url, do_like=True, do_comment=False)
+                ok = bot.run(post_url, do_like=True, do_comment=False)
+
+            elif action == "SAVE":
+                ok = bot.save_media(post_url)
 
             elif action == "COMMENT":
                 comment_text = (task.comment_text or "").strip()
@@ -241,7 +244,7 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
                         task.result_message = warning
                         task.save(update_fields=["comment_text", "result_message"])
 
-                ok = bot.execute(post_url, do_like=False, do_comment=True, comment_text=comment_text)
+                ok = bot.run(post_url, do_like=False, do_comment=True, comment_text=comment_text)
 
             else:  # LIKE_COMMENT
                 comment_text = (task.comment_text or "").strip()
@@ -269,7 +272,7 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
                         task.result_message = warning
                         task.save(update_fields=["comment_text", "result_message"])
 
-                ok = bot.execute(post_url, do_like=True, do_comment=True, comment_text=comment_text)
+                ok = bot.run(post_url, do_like=True, do_comment=True, comment_text=comment_text)
 
         elif action == "FOLLOW":
             # NO normalizar como post. Extraemos username.
@@ -311,6 +314,8 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
                 success_message = prefix
             if action == "FOLLOW":
                 success_message = f"Follow executed: {subject_for_logs}"
+            if action == "SAVE":
+                success_message = f"Save executed: {subject_for_logs}"
 
             result = {"success": True, "error_code": None, "message": success_message}
         else:
@@ -331,6 +336,7 @@ def execute_task(task: InteractionTask) -> Dict[str, Optional[str]]:
         if DEBUG_BOT:
             print(f"[DEBUG][EXCEPTION] {exc}")
         return {"success": False, "error_code": _map_error_code(exc), "message": str(exc)}
+
 
 class InteractionAdapter:
     def __init__(self, account):
