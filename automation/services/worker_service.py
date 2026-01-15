@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import random
 import time
@@ -10,6 +12,7 @@ from django.utils import timezone
 
 from automation.adapters.interaction_adapter import execute_task
 from automation.models import IGAccount, InteractionCampaign, InteractionTask
+from automation.services.bot_pool_manager import BotPoolManager
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +117,10 @@ class WorkerService:
         logger.info("[TASK] START %s attempt=%s", ctx.to_log(), task.attempts)
 
         try:
-            result = execute_task(task)
+            # Pool por agency (fallback solo en errores recuperables)
+            pool = BotPoolManager(agency=task.campaign.agency)
+            pool_result = pool.execute_task_with_fallback(task, executor=execute_task)
+            result = pool_result.result
         except Exception as exc:
             logger.exception("[TASK] EXCEPTION %s err=%s", ctx.to_log(), exc)
             return {"success": False, "error_code": "UNKNOWN", "message": str(exc)}
@@ -129,6 +135,7 @@ class WorkerService:
                 result.get("error_code", ""),
                 result.get("message", ""),
             )
+
         return result
 
     def finalize_task(self, task: InteractionTask, result: Dict[str, Optional[str]]) -> None:
